@@ -1,6 +1,6 @@
 package tn.esprit.youssefnajjar4cce10.service.impls;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tn.esprit.youssefnajjar4cce10.domain.Contrat;
 import tn.esprit.youssefnajjar4cce10.exception.ResourceNotFoundException;
@@ -9,13 +9,12 @@ import tn.esprit.youssefnajjar4cce10.service.IContratService;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map; // import inutile → déclenche S1128
 
 @Service
+@RequiredArgsConstructor
 public class ContratServiceImpl implements IContratService {
 
-    @Autowired // injection par attribut → déclenche S6813
-    private IContratRepository contratRepository;
+    private final IContratRepository contratRepository;
 
     @Override
     public Contrat create(Contrat contrat) {
@@ -59,5 +58,23 @@ public class ContratServiceImpl implements IContratService {
             throw new ResourceNotFoundException("Contrat", id);
         }
         contratRepository.deleteById(id);
+    }
+
+    // Créer un contrat avec ses paiements en cascade
+    // CascadeType.ALL sur la collection paiements → un seul save suffit
+    @Override
+    public Contrat addWithPaiements(Contrat contrat) {
+        if (contrat.getIdContrat() != null) {
+            throw new IllegalArgumentException("Un nouveau contrat ne doit pas avoir d'identifiant");
+        }
+        if (contrat.getMontantTotal() != null
+                && contrat.getMontantTotal().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Le montant total du contrat ne peut pas être négatif");
+        }
+        // Lier chaque paiement au contrat avant la sauvegarde
+        if (contrat.getPaiements() != null) {
+            contrat.getPaiements().forEach(p -> p.setContrat(contrat));
+        }
+        return contratRepository.save(contrat);
     }
 }

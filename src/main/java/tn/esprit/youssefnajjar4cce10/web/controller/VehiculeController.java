@@ -1,13 +1,23 @@
 package tn.esprit.youssefnajjar4cce10.web.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import tn.esprit.youssefnajjar4cce10.domain.CategorieVehicule;
 import tn.esprit.youssefnajjar4cce10.domain.Equipement;
+import tn.esprit.youssefnajjar4cce10.domain.StatutVehicule;
 import tn.esprit.youssefnajjar4cce10.domain.Vehicule;
 import tn.esprit.youssefnajjar4cce10.service.IVehiculeService;
+import tn.esprit.youssefnajjar4cce10.web.dto.NbVehiculesAgenceDTO;
+import tn.esprit.youssefnajjar4cce10.web.dto.VehiculeRequestDTO;
+import tn.esprit.youssefnajjar4cce10.web.dto.VehiculeResponseDTO;
+import tn.esprit.youssefnajjar4cce10.web.dto.VehiculeResumeDTO;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,22 +28,24 @@ public class VehiculeController {
 
     private final IVehiculeService vehiculeService;
 
-    // ── CRUD de base ──────────────────────────────────────────────────────────
+    // ── CRUD DTO ──────────────────────────────────────────────────────────────
 
     @PostMapping
-    public ResponseEntity<Vehicule> create(@RequestBody Vehicule vehicule) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(vehiculeService.create(vehicule));
+    public ResponseEntity<VehiculeResponseDTO> create(@Valid @RequestBody VehiculeRequestDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(vehiculeService.create(dto));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Vehicule> findById(@PathVariable Long id) {
-        return ResponseEntity.ok(vehiculeService.findById(id));
+    public VehiculeResponseDTO findById(@PathVariable Long id) {
+        return vehiculeService.findById(id);
     }
 
     @GetMapping
-    public ResponseEntity<List<Vehicule>> findAll() {
-        return ResponseEntity.ok(vehiculeService.findAll());
+    public List<VehiculeResumeDTO> findAll() {
+        return vehiculeService.findAll();
     }
+
+    // ── Legacy entity operations ──────────────────────────────────────────────
 
     @PutMapping("/{id}")
     public ResponseEntity<Vehicule> update(@PathVariable Long id, @RequestBody Vehicule vehicule) {
@@ -46,23 +58,18 @@ public class VehiculeController {
         return ResponseEntity.noContent().build();
     }
 
-    // ── Associations ──────────────────────────────────────────────────────────
-
-    // Affecter un véhicule existant à une agence existante
     @PutMapping("/{idVehicule}/agence/{idAgence}")
     public ResponseEntity<Vehicule> assignAgence(@PathVariable Long idVehicule,
                                                  @PathVariable Long idAgence) {
         return ResponseEntity.ok(vehiculeService.assignAgence(idVehicule, idAgence));
     }
 
-    // Ajouter un équipement existant à un véhicule existant
     @PutMapping("/{idVehicule}/equipements/{idEquipement}")
     public ResponseEntity<Vehicule> assignEquipement(@PathVariable Long idVehicule,
                                                      @PathVariable Long idEquipement) {
         return ResponseEntity.ok(vehiculeService.assignEquipement(idVehicule, idEquipement));
     }
 
-    // Retirer un équipement d'un véhicule
     @DeleteMapping("/{idVehicule}/equipements/{idEquipement}")
     public ResponseEntity<Void> unassignEquipment(@PathVariable Long idVehicule,
                                                   @PathVariable Long idEquipement) {
@@ -70,28 +77,19 @@ public class VehiculeController {
         return ResponseEntity.noContent().build();
     }
 
-    // ── Méthodes composites ───────────────────────────────────────────────────
-
-    // Créer un nouveau véhicule (sans relations) et l'affecter à une agence
     @PostMapping("/agence/{idAgence}")
     public ResponseEntity<Vehicule> addAndAssignAgence(@RequestBody VehiculeRequest dto,
                                                        @PathVariable Long idAgence) {
-        // Conversion DTO → entité
         Vehicule vehicule = toEntity(dto);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(vehiculeService.addAndAssignAgence(vehicule, idAgence));
     }
 
-    // Créer un véhicule + équipements en cascade + l'affecter à une agence
     @PostMapping("/agence/{idAgence}/with-equipements")
     public ResponseEntity<Vehicule> createWithEquipementsAndAgence(
             @RequestBody VehiculeAvecEquipementsRequest request,
             @PathVariable Long idAgence) {
-
-        // Conversion DTO véhicule → entité
         Vehicule vehicule = toEntity(request.getVehicule());
-
-        // Conversion liste de libellés → liste d'entités Equipement
         List<Equipement> equipements = new ArrayList<>();
         if (request.getEquipements() != null) {
             for (String libelle : request.getEquipements()) {
@@ -100,9 +98,90 @@ public class VehiculeController {
                 equipements.add(eq);
             }
         }
-
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(vehiculeService.createVehiculeWithEquipementsAndAgence(vehicule, equipements, idAgence));
+    }
+
+    // ── Keywords K1–K10 ───────────────────────────────────────────────────────
+
+    @GetMapping("/recherche/marque/{marque}")
+    public List<VehiculeResumeDTO> findByMarque(@PathVariable String marque) {
+        return vehiculeService.findByMarque(marque);
+    }
+
+    @GetMapping("/recherche/categorie/{categorie}/statut/{statut}")
+    public List<VehiculeResumeDTO> findByCategorieAndStatut(@PathVariable CategorieVehicule categorie,
+                                                             @PathVariable StatutVehicule statut) {
+        return vehiculeService.findByCategorieAndStatut(categorie, statut);
+    }
+
+    @GetMapping("/recherche/tarif/{min}/{max}")
+    public List<VehiculeResumeDTO> findByTarifBetween(@PathVariable BigDecimal min,
+                                                       @PathVariable BigDecimal max) {
+        return vehiculeService.findByTarifBetween(min, max);
+    }
+
+    @GetMapping("/recherche/modele/{motCle}")
+    public List<VehiculeResumeDTO> findByModele(@PathVariable String motCle) {
+        return vehiculeService.findByModeleContaining(motCle);
+    }
+
+    @GetMapping("/recherche/top3")
+    public List<VehiculeResumeDTO> findTop3Cheap() {
+        return vehiculeService.findTop3Cheap();
+    }
+
+    @GetMapping("/recherche/agence/{agenceId}")
+    public List<VehiculeResumeDTO> findByAgence(@PathVariable Long agenceId) {
+        return vehiculeService.findByAgence(agenceId);
+    }
+
+    @GetMapping("/recherche/sans-agence")
+    public List<VehiculeResumeDTO> findSansAgence() {
+        return vehiculeService.findSansAgence();
+    }
+
+    @GetMapping("/recherche/statut/{statut}/count")
+    public long countByStatut(@PathVariable StatutVehicule statut) {
+        return vehiculeService.countByStatut(statut);
+    }
+
+    // ── Jointures J1–J8 ───────────────────────────────────────────────────────
+
+    @GetMapping("/ville/{ville}")
+    public List<VehiculeResumeDTO> findByVille(@PathVariable String ville) {
+        return vehiculeService.findByVille(ville);
+    }
+
+    @GetMapping("/equipement/{libelle}")
+    public List<VehiculeResumeDTO> findByEquipement(@PathVariable String libelle) {
+        return vehiculeService.findByEquipement(libelle);
+    }
+
+    @GetMapping("/min-equipements/{n}")
+    public List<VehiculeResumeDTO> findAvecAuMoinsNEquipements(@PathVariable long n) {
+        return vehiculeService.findAvecAuMoinsNEquipements(n);
+    }
+
+    @GetMapping("/client/{clientId}/reserves")
+    public List<VehiculeResumeDTO> findReservesParClient(@PathVariable Long clientId) {
+        return vehiculeService.findReservesParClient(clientId);
+    }
+
+    @GetMapping("/jamais-reserves")
+    public List<VehiculeResumeDTO> findJamaisReserves() {
+        return vehiculeService.findJamaisReserves();
+    }
+
+    @GetMapping("/maintenance/{date}")
+    public List<VehiculeResumeDTO> findEnMaintenanceLe(
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return vehiculeService.findEnMaintenanceLe(date);
+    }
+
+    @GetMapping("/stats/par-agence")
+    public List<NbVehiculesAgenceDTO> compterParAgence() {
+        return vehiculeService.compterParAgence();
     }
 
     // ── Helper ────────────────────────────────────────────────────────────────

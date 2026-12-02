@@ -12,7 +12,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/clients")
 @RequiredArgsConstructor
-public class ClientController {
+public class
+ClientController {
 
     private final IClientService clientService;
 
